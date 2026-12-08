@@ -628,6 +628,17 @@ a:hover { text-decoration: underline; }
   .qnav .next { margin-left: 0; }
 }
 
+/* 窄屏：顶部品牌名收成一行，隐藏副标题，避免换行挤成三行 */
+@media (max-width: 560px) {
+  .brand small { display: none; }
+  .brand { font-size: 15px; gap: 8px; }
+  .brand .mark { width: 22px; height: 22px; font-size: 11px; }
+  .header-nav { gap: 10px; }
+  .header-nav .header-link { font-size: 13px; }
+  .hero h1 { font-size: 26px; }
+  .stat b { font-size: 22px; }
+}
+
 /* ---------- 打印 ---------- */
 
 @media print {
