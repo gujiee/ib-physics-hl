@@ -846,3 +846,63 @@ a:hover { text-decoration: underline; }
   .rl-cols { grid-template-columns: 1fr; }
   .rl-main h1 { font-size: 26px; }
 }
+
+/* ---------- 每题计时器 ---------- */
+.qtimer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfcfe;
+  font-size: 14px;
+  color: var(--muted);
+}
+.qtimer-title { font-weight: 600; color: var(--ink); }
+.qtimer-clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--ink);
+  min-width: 58px;
+}
+.qtimer-target { color: var(--muted); }
+.qtimer-state { margin-left: auto; }
+.qtimer-state.ok { color: #0f7a4a; }
+.qtimer-state.mid { color: #8a6d1f; }
+.qtimer-state.warn { color: #b03a2e; font-weight: 600; }
+.qtimer.is-slow { border-color: #e6b0a8; background: #fff6f4; }
+.qtimer-reset {
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.qtimer-reset:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- 学习路径里的计时与分析 ---------- */
+.rl-clock {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.rl-clock.slow { color: #b03a2e; font-weight: 600; }
+.rl-time {
+  margin-top: 22px;
+  padding: 18px 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.rl-time h3 { margin: 0 0 10px; font-size: 16px; }
+.rl-time-lead { margin: 0 0 10px; color: var(--muted); }
+.rl-time table.rl-table { margin-top: 6px; }
+.rl-time table.rl-table tr.slow td { color: #b03a2e; font-weight: 600; }
+.rl-time-advice { margin: 12px 0 0; color: #b03a2e; }

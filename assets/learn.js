@@ -384,10 +384,18 @@
     var card = el("article", { class: "qmain rl-q", "data-qid": q.id, "data-answer": q.answer }, [
       el("div", { class: "qmeta" }, [
         el("span", { class: "qid", text: q.id.toUpperCase() }),
-        el("span", { class: "qtag", text: "难度 " + q.difficulty })
+        el("span", { class: "qtag", text: "难度 " + q.difficulty }),
+        el("span", { class: "rl-clock", text: "本题用时 0:00 / 建议 ≤ " + fmtSec(timeTargetFor(q.difficulty)) })
       ]),
       el("div", { class: "qstem", text: q.stem })
     ]);
+    var clockEl = card.querySelector(".rl-clock");
+    var clockTimer = setInterval(function () {
+      if (st.answered) return;
+      var sec = Math.floor((Date.now() - st.qStart) / 1000);
+      clockEl.textContent = "本题用时 " + fmtSec(sec) + " / 建议 ≤ " + fmtSec(timeTargetFor(q.difficulty));
+      clockEl.className = "rl-clock" + (sec > timeTargetFor(q.difficulty) * 1.2 ? " slow" : "");
+    }, 500);
     if (q.figure && q.figure.src) {
       card.appendChild(
         el("figure", { class: "figure" }, [
@@ -458,6 +466,11 @@
         exact: item.exact,
         topic: (q.paths && q.paths[0]) || session.tid
       });
+      var usedSec = Math.max(1, Math.round((Date.now() - st.qStart) / 1000));
+      if (clockTimer) clearInterval(clockTimer);
+      clockEl.textContent = "本题用时 " + fmtSec(usedSec) + " / 建议 ≤ " + fmtSec(timeTargetFor(q.difficulty));
+      clockEl.className = "rl-clock" + (usedSec > timeTargetFor(q.difficulty) * 1.2 ? " slow" : "");
+      saveTime(q.id, usedSec);
       card.querySelectorAll(".opt").forEach(function (b) {
         var bk = b.getAttribute("data-k");
         b.disabled = true;
@@ -471,6 +484,7 @@
     function revealAnswer(k, ok) {
       if (!box.hidden) return;
       box.hidden = false;
+      if (clockTimer) clearInterval(clockTimer);
       var diag = k && q.diagnostics ? q.diagnostics[k] : null;
       var head = !k ? "答案与解析" : ok ? "回答正确 — 正确答案：" + q.answer : "回答错误 — 正确答案：" + q.answer + "，你选了 " + k;
       box.className = "answer " + (k ? (ok ? "ok" : "bad") : "");
@@ -621,6 +635,92 @@
     return lines;
   }
 
+  function fmtSec(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function timeTargetFor(diff) {
+    return { 1: 45, 2: 75, 3: 120, 4: 160, 5: 210 }[diff] || 120;
+  }
+
+  function saveTime(qid, sec) {
+    try {
+      var all = JSON.parse(localStorage.getItem("qb.times.v1") || "{}") || {};
+      var hist = (all[qid] || []).slice(-19);
+      hist.push(sec);
+      all[qid] = hist;
+      localStorage.setItem("qb.times.v1", JSON.stringify(all));
+    } catch (e) {}
+  }
+
+  function timeAnalysis(st) {
+    var rows = st.log.map(function (r) {
+      var tgt = timeTargetFor(r.diff);
+      var sec = Math.max(1, Math.round((r.ms || 0) / 1000));
+      return { r: r, tgt: tgt, sec: sec, ratio: sec / tgt };
+    });
+    var slow = rows.filter(function (x) {
+      return x.ratio > 1.2;
+    });
+    var wrap = el("section", { class: "rl-time" }, [el("h3", { text: "用时分析" })]);
+    if (!rows.length) {
+      wrap.appendChild(el("p", { text: "本次没有记录到作答用时。" }));
+      return wrap;
+    }
+    var totalSec = rows.reduce(function (a, x) {
+      return a + x.sec;
+    }, 0);
+    wrap.appendChild(
+      el("p", {
+        class: "rl-time-lead",
+        text:
+          "本次共 " + rows.length + " 题，合计用时 " + fmtSec(totalSec) + "，平均每题 " + fmtSec(Math.round(totalSec / rows.length)) +
+          "；其中 " + slow.length + " 题超出建议用时 20% 以上。"
+      })
+    );
+    var table = el("table", { class: "rl-table" }, [
+      el("thead", {}, [el("tr", {}, ["难度", "本题用时", "建议上限", "判定"].map(function (h) {
+        return el("th", { text: h });
+      }))])
+    ]);
+    var tb = el("tbody");
+    rows.forEach(function (x) {
+      var verdict = x.ratio > 1.2 ? "偏慢" : x.ratio <= 0.9 ? "偏快" : "正常";
+      tb.appendChild(
+        el("tr", { class: x.ratio > 1.2 ? "slow" : "" }, [
+          el("td", { text: "D" + x.r.diff }),
+          el("td", { text: fmtSec(x.sec) }),
+          el("td", { text: fmtSec(x.tgt) }),
+          el("td", { text: verdict })
+        ])
+      );
+    });
+    table.appendChild(tb);
+    wrap.appendChild(table);
+    if (slow.length) {
+      var names = {};
+      slow.forEach(function (x) {
+        var tid = (D.questions[x.r.id].paths || [])[0];
+        var nm = (D.topics[tid] || {}).name_zh || tid;
+        names[nm] = (names[nm] || 0) + 1;
+      });
+      wrap.appendChild(
+        el("p", {
+          class: "rl-time-advice",
+          text:
+            "需要加练：" +
+            Object.keys(names).map(function (k) {
+              return k + " ×" + names[k];
+            }).join("、") +
+            "。建议再走一次 Recall Ladder，并刻意压缩读题时间。"
+        })
+      );
+    }
+    return wrap;
+  }
+
   function renderReport(st, ts, good, total, allRight, reachedD5) {
     root.innerHTML = "";
     var t = D.topics[st.tid];
@@ -677,6 +777,7 @@
     sched.appendChild(el("p", { text: schedText }));
 
     root.appendChild(el("div", { class: "rl-cols" }, [left, right]));
+    root.appendChild(timeAnalysis(st));
     root.appendChild(sched);
 
     var actions = el("div", { class: "rl-actions" }, [

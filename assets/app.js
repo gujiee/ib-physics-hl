@@ -149,6 +149,126 @@
     } catch (e) { /* 隐私模式忽略 */ }
   }
 
+  /* ---------- 计时器（每题建议用时 + 历次平均） ---------- */
+
+  var TIMES_KEY = "qb.times.v1";
+
+  function readTimes() {
+    try {
+      return JSON.parse(localStorage.getItem(TIMES_KEY) || "{}") || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeTimes(obj) {
+    try {
+      localStorage.setItem(TIMES_KEY, JSON.stringify(obj));
+    } catch (e) {}
+  }
+
+  function fmtSec(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function initTimer() {
+    var box = document.querySelector("[data-timer]");
+    if (!box) return;
+    var qid = box.getAttribute("data-qid");
+    var target = parseInt(box.getAttribute("data-target"), 10) || 120;
+    var clock = box.querySelector("[data-clock]");
+    var stateEl = box.querySelector("[data-timer-state]");
+    var resetBtn = box.querySelector("[data-timer-reset]");
+    var start = Date.now();
+    var running = true;
+    var timerId = null;
+
+    var store = readStore();
+    var answeredBefore = !!(store[qid] && /^[ABCD]$/.test(store[qid]));
+
+    function elapsed() {
+      return Math.floor((Date.now() - start) / 1000);
+    }
+
+    function tick() {
+      if (!running) return;
+      var sec = elapsed();
+      clock.textContent = fmtSec(sec);
+      var slow = sec > target * 1.2;
+      box.classList.toggle("is-slow", slow);
+      if (slow) stateEl.textContent = "已超出建议用时，注意节奏";
+    }
+
+    function stop() {
+      if (!running) return;
+      running = false;
+      if (timerId) clearInterval(timerId);
+      var sec = Math.max(1, elapsed());
+      clock.textContent = fmtSec(sec);
+      var ratio = sec / target;
+      var cls, msg;
+      if (ratio <= 0.9) {
+        cls = "ok";
+        msg = "快于建议用时";
+      } else if (ratio <= 1.2) {
+        cls = "mid";
+        msg = "接近建议用时";
+      } else {
+        cls = "warn";
+        msg = "超出建议用时 " + Math.round((ratio - 1) * 100) + "%";
+      }
+      var times = readTimes();
+      var hist = (times[qid] || []).slice(-19);
+      hist.push(sec);
+      times[qid] = hist;
+      writeTimes(times);
+      var sum = hist.reduce(function (a, b) {
+        return a + b;
+      }, 0);
+      var avg = Math.round(sum / hist.length);
+      var extra = hist.length > 1 ? "；历次平均 " + fmtSec(avg) + "（" + hist.length + " 次）" : "";
+      stateEl.className = "qtimer-state " + cls;
+      stateEl.textContent = msg + extra;
+      if (ratio > 1.2) box.classList.add("is-slow");
+      if (resetBtn) resetBtn.hidden = false;
+    }
+
+    document.addEventListener("qb:answered", function (ev) {
+      if (ev.detail && ev.detail.qid === qid) stop();
+    });
+
+    if (resetBtn) {
+      resetBtn.addEventListener("click", function () {
+        start = Date.now();
+        running = true;
+        box.classList.remove("is-slow");
+        stateEl.className = "qtimer-state";
+        stateEl.textContent = "计时中…";
+        clock.textContent = "0:00";
+        resetBtn.hidden = true;
+        tick();
+      });
+    }
+
+    if (answeredBefore) {
+      running = false;
+      clock.textContent = "--:--";
+      stateEl.className = "qtimer-state mid";
+      stateEl.textContent = "本题之前已作答；要重新计时请点右侧按钮";
+      if (resetBtn) resetBtn.hidden = false;
+      return;
+    }
+
+    timerId = setInterval(tick, 500);
+    tick();
+  }
+
+  function notifyAnswered(qid) {
+    document.dispatchEvent(new CustomEvent("qb:answered", { detail: { qid: qid } }));
+  }
+
   function initQuestion() {
     var main = document.querySelector("[data-question]");
     if (!main) return;
@@ -167,6 +287,7 @@
         if (!answerBox) return;
         answerBox.hidden = false;
         if (revealBtn) revealBtn.hidden = true;
+        notifyAnswered(id);
         if (hintEl) hintEl.hidden = true;
       }
       if (revealBtn) revealBtn.addEventListener("click", openAnswer);
@@ -226,6 +347,7 @@
       var store = readStore();
       store[id] = key;
       writeStore(store);
+      notifyAnswered(id);
     }
 
     opts.forEach(function (btn) {
@@ -239,6 +361,7 @@
         revealed = true;
         paint();
         showVerdict();
+        notifyAnswered(id);
       });
     }
 
@@ -257,6 +380,7 @@
         revealed = true;
         paint();
         showVerdict();
+        notifyAnswered(id);
         ev.preventDefault();
       }
     });
@@ -279,6 +403,7 @@
     renderMath(document.body);
     initIndex();
     initQuestion();
+    initTimer();
   }
 
   if (document.readyState === "loading") {
