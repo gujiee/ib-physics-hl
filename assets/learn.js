@@ -1,0 +1,705 @@
+/* Recall Ladder —— 诊断 / 阶梯训练 / 间隔复习 / 书面反馈
+ * 数据由 build_site.py 内嵌为 window.RL_DATA（file:// 下不能 fetch JSON）
+ */
+(function () {
+  "use strict";
+
+  var D = window.RL_DATA;
+  if (!D) return;
+
+  var STORE_KEY = "rl.state.v2";
+  var INTERVALS = [1, 3, 7, 16, 35]; // 天：掌握一级，往后跳一档
+
+  var root = document.getElementById("rl-root");
+  var session = null; // 当前会话
+
+  // ---------------------------------------------------------------- 工具
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === "class") n.className = attrs[k];
+        else if (k === "html") n.innerHTML = attrs[k];
+        else if (k === "text") n.textContent = attrs[k];
+        else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), attrs[k]);
+        else n.setAttribute(k, attrs[k]);
+      });
+    }
+    (kids || []).forEach(function (c) {
+      if (c == null) return;
+      n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function math(root_) {
+    if (window.renderMathInElement) {
+      try {
+        window.renderMathInElement(root_, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\(", right: "\\)", display: false },
+            { left: "\\[", right: "\\]", display: true }
+          ],
+          throwOnError: false
+        });
+      } catch (e) {}
+    }
+  }
+
+  function today() {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  function iso(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function addDays(base, n) {
+    var d = new Date(base.getTime());
+    d.setDate(d.getDate() + n);
+    return d;
+  }
+  function daysFromNow(isoStr) {
+    var p = isoStr.split("-");
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return Math.round((d - today()) / 86400000);
+  }
+
+  // ---------------------------------------------------------------- 状态
+  function load() {
+    try {
+      return JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+  function save(st) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(st));
+    } catch (e) {}
+  }
+  function topicState(st, tid) {
+    if (!st.topics) st.topics = {};
+    if (!st.topics[tid]) {
+      st.topics[tid] = { level: 0, due: null, attempts: 0, correct: 0, byDiff: {}, last: null };
+    }
+    return st.topics[tid];
+  }
+
+  // ---------------------------------------------------------------- 题源
+  function topicQuestions(tid, diff, used) {
+    var t = D.topics[tid];
+    if (!t) return [];
+    var ids = (t.by_difficulty[String(diff)] || []).filter(function (id) {
+      return !used[id];
+    });
+    return ids;
+  }
+
+  // 同 section → 同 chapter → 全部，逐级放宽，并标记跨主题补题
+  function pickAny(tid, diff, used) {
+    var t = D.topics[tid];
+    if (!t) return null;
+    var pool = topicQuestions(tid, diff, used);
+    if (pool.length) return { id: pool[0], exact: true };
+
+    var sameSection = Object.keys(D.topics).filter(function (k) {
+      return D.topics[k].section === t.section;
+    });
+    for (var i = 0; i < sameSection.length; i++) {
+      var p = topicQuestions(sameSection[i], diff, used);
+      if (p.length) return { id: p[0], exact: false, via: sameSection[i] };
+    }
+    var sameChapter = Object.keys(D.topics).filter(function (k) {
+      return D.topics[k].chapter === t.chapter;
+    });
+    for (var j = 0; j < sameChapter.length; j++) {
+      var p2 = topicQuestions(sameChapter[j], diff, used);
+      if (p2.length) return { id: p2[0], exact: false, via: sameChapter[j] };
+    }
+    // 最后：任意题目的相邻难度
+    var all = Object.keys(D.questions);
+    for (var k = 0; k < all.length; k++) {
+      if (!used[all[k]] && D.questions[all[k]].difficulty === diff) {
+        return { id: all[k], exact: false, via: null };
+      }
+    }
+    return null;
+  }
+
+  function shuffled(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i];
+      a[i] = a[j];
+      a[j] = t;
+    }
+    return a;
+  }
+
+  // ---------------------------------------------------------------- 首页
+  function renderHome() {
+    var st = load();
+    root.innerHTML = "";
+
+    var hero = el("section", { class: "rl-hero" }, [
+      el("h1", { text: "Recall Ladder" }),
+      el("p", {
+        class: "rl-lead",
+        text: "按知识点诊断 → 阶梯加难 / 降档补漏 → 按遗忘曲线安排复习 → 生成书面反馈。选一个最小知识点开始。"
+      })
+    ]);
+    root.appendChild(hero);
+
+    // 复习提醒
+    var due = Object.keys(st.topics || {})
+      .filter(function (tid) {
+        return D.topics[tid] && st.topics[tid].due && daysFromNow(st.topics[tid].due) <= 0;
+      })
+      .sort(function (a, b) {
+        return st.topics[a].due < st.topics[b].due ? -1 : 1;
+      });
+
+    if (due.length) {
+      var box = el("section", { class: "rl-due" }, [
+        el("h2", { text: "今天该复习（" + due.length + " 个知识点）" })
+      ]);
+      var list = el("div", { class: "rl-due-list" });
+      due.slice(0, 6).forEach(function (tid) {
+        var t = D.topics[tid];
+        list.appendChild(
+          el("div", { class: "rl-due-item" }, [
+            el("div", {}, [
+              el("b", { text: t.name_zh }),
+              el("span", { class: "rl-due-meta", text: " 第 " + st.topics[tid].level + " 级 · 到期 " + st.topics[tid].due })
+            ]),
+            el("button", {
+              class: "btn btn-primary",
+              text: "复习",
+              onclick: function () {
+                startSession(tid, true);
+              }
+            })
+          ])
+        );
+      });
+      box.appendChild(list);
+      root.appendChild(box);
+    }
+
+    // 三级选择
+    var picker = el("section", { class: "rl-picker" }, [el("h2", { text: "选择知识点（三级）" })]);
+    var chapBox = el("div", { class: "rl-chapters" });
+    var secBox = el("div", { class: "rl-sections" });
+    var topBox = el("div", { class: "rl-topics" });
+    picker.appendChild(chapBox);
+    picker.appendChild(secBox);
+    picker.appendChild(topBox);
+    root.appendChild(picker);
+
+    var cur = { chapter: null, section: null };
+
+    function renderChapters() {
+      chapBox.innerHTML = "";
+      D.chapters.forEach(function (c) {
+        var count = 0;
+        Object.keys(D.topics).forEach(function (tid) {
+          if (D.topics[tid].chapter === c.id) count += D.topics[tid].count;
+        });
+        chapBox.appendChild(
+          el(
+            "button",
+            {
+              class: "rl-tab" + (cur.chapter === c.id ? " is-on" : ""),
+              onclick: function () {
+                cur.chapter = c.id;
+                cur.section = null;
+                renderChapters();
+                renderSections();
+                topBox.innerHTML = "";
+              }
+            },
+            [el("b", { text: c.id + ". " + c.name_zh }), el("span", { class: "rl-count", text: count + " 题" })]
+          )
+        );
+      });
+    }
+
+    function renderSections() {
+      secBox.innerHTML = "";
+      if (!cur.chapter) return;
+      var ch = D.chapters.filter(function (c) {
+        return c.id === cur.chapter;
+      })[0];
+      ch.sections.forEach(function (s) {
+        var count = 0;
+        Object.keys(D.topics).forEach(function (tid) {
+          var t = D.topics[tid];
+          if (t.section === s.id) count += t.count;
+        });
+        if (!count) return;
+        secBox.appendChild(
+          el(
+            "button",
+            {
+              class: "rl-chip" + (cur.section === s.id ? " is-on" : ""),
+              onclick: function () {
+                cur.section = s.id;
+                renderSections();
+                renderTopics();
+              }
+            },
+            [el("span", { text: s.id + " " + s.name_zh }), el("em", { text: count })]
+          )
+        );
+      });
+    }
+
+    function renderTopics() {
+      topBox.innerHTML = "";
+      if (!cur.section) return;
+      Object.keys(D.topics)
+        .filter(function (tid) {
+          return D.topics[tid].section === cur.section;
+        })
+        .sort()
+        .forEach(function (tid) {
+          var t = D.topics[tid];
+          var s = topicState(st, tid);
+          var status = s.level >= 3 ? "已掌握 " + s.level + " 级" : s.attempts ? "练习中" : "未开始";
+          topBox.appendChild(
+            el("div", { class: "rl-topic-card" }, [
+              el("div", { class: "rl-topic-head" }, [
+                el("b", { text: t.name_zh }),
+                el("code", { text: t.id })
+              ]),
+              el("div", { class: "rl-topic-meta", text: t.count + " 题 · " + status + (s.due ? " · 下次 " + s.due : "") }),
+              el("div", { class: "rl-topic-levels" }, [1, 2, 3, 4, 5].map(function (d) {
+                var n = (t.by_difficulty[String(d)] || []).length;
+                return el("span", { class: "rl-lv" + (n ? "" : " is-zero"), text: "D" + d + ":" + n });
+              })),
+              el("button", {
+                class: "btn btn-primary",
+                text: s.attempts ? "继续训练" : "开始训练",
+                onclick: function () {
+                  startSession(tid, false);
+                }
+              })
+            ])
+          );
+        });
+    }
+
+    renderChapters();
+    renderSections();
+    math(root);
+  }
+
+  // ---------------------------------------------------------------- 训练
+  function startSession(tid, isReview) {
+    var used = {};
+    var s = topicState(load(), tid);
+    session = {
+      tid: tid,
+      isReview: isReview,
+      plan: [
+        { diff: 3, n: 3, tag: "诊断" },
+        { diff: 4, n: 2, tag: "加难" },
+        { diff: 5, n: 1, tag: "挑战" }
+      ],
+      stage: 0,
+      qi: 0,
+      queue: [],
+      log: [],
+      used: used,
+      startLevel: s.level
+    };
+    loadStage();
+  }
+
+  function loadStage() {
+    var st = session;
+    var stage = st.plan[st.stage];
+    if (!stage) return finishSession();
+    st.queue = [];
+    st.qi = 0;
+    for (var i = 0; i < stage.n; i++) {
+      var pick = pickAny(st.tid, stage.diff, st.used);
+      if (!pick) break;
+      st.used[pick.id] = true;
+      st.queue.push({ id: pick.id, exact: pick.exact, via: pick.via });
+    }
+    if (!st.queue.length) {
+      // 该难度没题：跳到下一阶段
+      st.stage++;
+      return loadStage();
+    }
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    var st = session;
+    var stage = st.plan[st.stage];
+    var item = st.queue[st.qi];
+    var q = D.questions[item.id];
+    var t = D.topics[st.tid];
+    st.qStart = Date.now();
+    st.answered = false;
+
+    root.innerHTML = "";
+    var bar = el("div", { class: "rl-bar" }, [
+      el("div", {}, [
+        el("b", { text: "Recall Ladder" }),
+        el("span", { class: "rl-bar-meta", text: " · " + t.name_zh + " · 第 " + (st.stage + 1) + " 阶段（" + stage.tag + " D" + stage.diff + "） · " + (st.qi + 1) + "/" + st.queue.length })
+      ]),
+      el("button", {
+        class: "btn btn-ghost",
+        text: "结束本次",
+        onclick: function () {
+          finishSession();
+        }
+      })
+    ]);
+    root.appendChild(bar);
+
+    if (!item.exact) {
+      root.appendChild(
+        el("p", {
+          class: "rl-note",
+          text: "该知识点在 D" + stage.diff + " 暂无题，已用" + (item.via ? "同主题相近知识点" : "其它知识点") + "的题补位。"
+        })
+      );
+    }
+
+    var card = el("article", { class: "qmain rl-q", "data-qid": q.id, "data-answer": q.answer }, [
+      el("div", { class: "qmeta" }, [
+        el("span", { class: "qid", text: q.id.toUpperCase() }),
+        el("span", { class: "qtag", text: "难度 " + q.difficulty })
+      ]),
+      el("div", { class: "qstem", text: q.stem })
+    ]);
+    if (q.figure && q.figure.src) {
+      card.appendChild(
+        el("figure", { class: "figure" }, [
+          el("img", { src: D.base + q.figure.src, alt: q.figure.alt || "" }),
+          q.figure.caption ? el("figcaption", { text: q.figure.caption }) : null
+        ])
+      );
+    }
+
+    var opts = el("div", { class: "options" });
+    if (q.option_mode === "image" && q.options_image) {
+      card.appendChild(el("figure", { class: "figure" }, [el("img", { src: D.base + q.options_image.src, alt: "" })]));
+    } else {
+      ["A", "B", "C", "D"].forEach(function (k) {
+        if (!q.options || !q.options[k]) return;
+        opts.appendChild(
+          el("button", { class: "opt", "data-k": k }, [
+            el("span", { class: "letter", text: k }),
+            el("span", { class: "body", text: q.options[k] })
+          ])
+        );
+      });
+      card.appendChild(opts);
+    }
+    card.appendChild(
+      el("div", { class: "rl-actions" }, [
+        el("button", {
+          class: "btn btn-primary",
+          text: "显示答案解析",
+          onclick: function () {
+            revealAnswer(null);
+          }
+        }),
+        el("span", { class: "hint", text: "也可以直接按 A / B / C / D 作答" })
+      ])
+    );
+    var box = el("div", { class: "answer", hidden: "" });
+    card.appendChild(box);
+    root.appendChild(card);
+    math(card);
+
+    var self = this;
+    card.querySelectorAll(".opt").forEach(function (b) {
+      b.addEventListener("click", function () {
+        answer(b.getAttribute("data-k"));
+      });
+    });
+    document.onkeydown = function (e) {
+      var k = e.key.toUpperCase();
+      if (["A", "B", "C", "D"].indexOf(k) >= 0) answer(k);
+      else if (e.code === "Space") {
+        e.preventDefault();
+        var btn = card.querySelector(".btn-primary");
+        if (btn && !btn.disabled) btn.click();
+      }
+    };
+
+    function answer(k) {
+      if (session.answered) return;
+      session.answered = true;
+      var ok = k === q.answer;
+      session.log.push({
+        id: q.id,
+        diff: q.difficulty,
+        chosen: k,
+        ok: ok,
+        ms: Date.now() - session.qStart,
+        exact: item.exact,
+        topic: (q.paths && q.paths[0]) || session.tid
+      });
+      card.querySelectorAll(".opt").forEach(function (b) {
+        var bk = b.getAttribute("data-k");
+        b.disabled = true;
+        if (bk === q.answer) b.classList.add("is-correct");
+        if (bk === k && !ok) b.classList.add("is-wrong");
+        if (bk === k) b.classList.add("is-selected");
+      });
+      revealAnswer(k, ok);
+    }
+
+    function revealAnswer(k, ok) {
+      if (!box.hidden) return;
+      box.hidden = false;
+      var diag = k && q.diagnostics ? q.diagnostics[k] : null;
+      var head = !k ? "答案与解析" : ok ? "回答正确 — 正确答案：" + q.answer : "回答错误 — 正确答案：" + q.answer + "，你选了 " + k;
+      box.className = "answer " + (k ? (ok ? "ok" : "bad") : "");
+      box.innerHTML = "";
+      box.appendChild(el("h4", { text: head }));
+      if (diag && !ok) {
+        var gapName = (D.gaps[diag.gap] || {}).name || diag.gap;
+        box.appendChild(el("p", { class: "rl-diag", html: "诊断：<b>" + esc(gapName) + "</b> — " + esc(diag.why) }));
+      }
+      box.appendChild(el("p", { text: q.explanation || "" }));
+      var next = el("button", { class: "btn btn-primary", text: session.qi + 1 < session.queue.length ? "下一题" : "完成本阶段" });
+      next.addEventListener("click", function () {
+        document.onkeydown = null;
+        if (session.qi + 1 < session.queue.length) {
+          session.qi++;
+          renderQuestion();
+        } else {
+          endStage();
+        }
+      });
+      box.appendChild(next);
+      math(box);
+    }
+  }
+
+  function endStage() {
+    var st = session;
+    var stage = st.plan[st.stage];
+    var mine = st.log.slice(-st.queue.length);
+    var wrong = mine.filter(function (r) {
+      return !r.ok;
+    });
+    st.stage++;
+    if (wrong.length === 0) {
+      if (st.remediated) { st.outcome = "fixed"; return finishSession(); }
+      if (st.stage < st.plan.length) return loadStage();
+      st.outcome = "mastered";
+      return finishSession();
+    }
+    // 有错：进入补漏（难度 2 ×4，再错 → 难度 1 ×5）
+    st.weakTopics = {};
+    wrong.forEach(function (r) {
+      var q = D.questions[r.id];
+      var d = q.diagnostics && q.diagnostics[r.chosen];
+      var gap = d && d.gap;
+      var tid = gap && D.gapToTopic[gap];
+      if (tid && D.topics[tid]) st.weakTopics[tid] = (st.weakTopics[tid] || 0) + 1;
+    });
+    if (!st.remediated) {
+      st.remediated = true;
+      st.plan = [
+        { diff: 2, n: 4, tag: "降档补漏" },
+        { diff: 1, n: 5, tag: "回到基础" }
+      ];
+      st.stage = 0;
+      return loadStage();
+    }
+    st.outcome = "remediated";
+    return finishSession();
+  }
+
+  // ---------------------------------------------------------------- 报告
+  function finishSession() {
+    var st = session;
+    if (!st) return;
+    document.onkeydown = null;
+    var store = load();
+    var ts = topicState(store, st.tid);
+    var good = st.log.filter(function (r) {
+      return r.ok;
+    }).length;
+    var total = st.log.length;
+
+    // 掌握判定：全部答对且做到 D5 → 升级；否则根据正确率决定升降
+    var reachedD5 = st.log.some(function (r) {
+      return r.ok && r.diff === 5;
+    });
+    var allRight = total > 0 && good === total;
+    var pct = total ? good / total : 0;
+    if (allRight && reachedD5) {
+      ts.level = 5;
+    } else {
+      // 等级 = 本次会话里正确率 ≥80% 的最高难度（没通过 D3 就不会显示成"多步综合"）
+      var lv = ts.level;
+      [5, 4, 3, 2, 1].forEach(function (d) {
+        var c = ts.byDiff[String(d)];
+        if (c && c.n > 0 && c.ok / c.n >= 0.8) {
+          lv = Math.max(lv, d);
+          return;
+        }
+      });
+      if (!allRight && pct < 0.5) lv = Math.min(lv, 1);
+      else if (!allRight) lv = Math.max(1, Math.min(lv, 4));
+      ts.level = lv;
+    }
+
+    ts.attempts += total;
+    ts.correct += good;
+    st.log.forEach(function (r) {
+      var d = String(r.diff);
+      ts.byDiff[d] = ts.byDiff[d] || { n: 0, ok: 0 };
+      ts.byDiff[d].n++;
+      if (r.ok) ts.byDiff[d].ok++;
+    });
+    ts.last = iso(today());
+    var interval = INTERVALS[Math.min(ts.level, INTERVALS.length) - 1] || 1;
+    ts.due = iso(addDays(today(), allRight ? interval : 1));
+    save(store);
+
+    renderReport(st, ts, good, total, allRight, reachedD5);
+  }
+
+  function adviceFor(st) {
+    var lines = [];
+    var byDiff = {};
+    st.log.forEach(function (r) {
+      byDiff[r.diff] = byDiff[r.diff] || { n: 0, bad: 0 };
+      byDiff[r.diff].n++;
+      if (!r.ok) byDiff[r.diff].bad++;
+    });
+    var weakGaps = {};
+    st.log.forEach(function (r) {
+      if (r.ok) return;
+      var q = D.questions[r.id];
+      var d = q.diagnostics && q.diagnostics[r.chosen];
+      if (d && d.gap) {
+        weakGaps[d.gap] = weakGaps[d.gap] || { n: 0, why: d.why };
+        weakGaps[d.gap].n++;
+      }
+    });
+    Object.keys(weakGaps)
+      .sort(function (a, b) {
+        return weakGaps[b].n - weakGaps[a].n;
+      })
+      .slice(0, 3)
+      .forEach(function (g) {
+        var gname = (D.gaps[g] || {}).name || g;
+        lines.push("「" + gname + "」错 " + weakGaps[g].n + " 次：" + (weakGaps[g].why || ""));
+      });
+    var fast = st.log.filter(function (r) {
+      return !r.ok && r.ms < 20000;
+    }).length;
+    var slow = st.log.filter(function (r) {
+      return !r.ok && r.ms > 90000;
+    }).length;
+    if (fast >= 2) lines.push("有多题在 20 秒内就作答并答错，先慢下来读清题干与单位。");
+    if (slow >= 2) lines.push("有题目思考超过 90 秒，说明该知识点还没有形成稳定的解题路径，建议先看解析再重做同类题。");
+    return lines;
+  }
+
+  function renderReport(st, ts, good, total, allRight, reachedD5) {
+    root.innerHTML = "";
+    var t = D.topics[st.tid];
+    var pct = total ? Math.round((good / total) * 100) : 0;
+    var verdict = allRight && reachedD5 ? "完全掌握，可以进入下一知识点" : allRight ? "本档通过，可以挑战更高难度" : pct >= 60 ? "基本掌握，仍需补漏" : "基础不牢，建议从更低难度重练";
+    var levelNames = ["未开始", "基础巩固", "单步应用", "两步推理", "多步综合", "综合压轴"];
+
+    root.appendChild(
+      el("section", { class: "rl-report" }, [
+        el("p", { class: "rl-kicker", text: "训练报告 · " + t.id + " " + t.name_zh }),
+        el("h1", { text: verdict }),
+        el("p", { class: "rl-lead", text: "本次共 " + total + " 题，答对 " + good + " 题（" + pct + "%）。该知识点当前等级：" + ts.level + " 级（" + levelNames[ts.level] + "），下次复习：" + ts.due + "。" })
+      ])
+    );
+
+    // 分难度正确率
+    var table = el("table", { class: "rl-table" }, [
+      el("thead", {}, [el("tr", {}, [el("th", { text: "难度" }), el("th", { text: "题数" }), el("th", { text: "答对" })])])
+    ]);
+    var tbody = el("tbody");
+    [1, 2, 3, 4, 5].forEach(function (d) {
+      var c = ts.byDiff[String(d)];
+      if (!c || !c.n) return;
+      tbody.appendChild(el("tr", {}, [el("td", { text: "D" + d }), el("td", { text: String(c.n) }), el("td", { text: c.ok + " / " + c.n })]));
+    });
+    table.appendChild(tbody);
+
+    var left = el("div", { class: "rl-col" }, [el("h3", { text: "该知识点累计作答" }), table]);
+    var lines = adviceFor(st);
+    var right = el("div", { class: "rl-col" }, [el("h3", { text: "书面反馈" })]);
+    if (lines.length) {
+      var ul = el("ul", { class: "rl-advice" });
+      lines.forEach(function (l) {
+        ul.appendChild(el("li", { text: l }));
+      });
+      right.appendChild(ul);
+    } else {
+      right.appendChild(el("p", { text: "没有发现明显薄弱点，保持这个状态。" }));
+    }
+
+    // 复习排程
+    var sched = el("div", { class: "rl-sched" }, [el("h3", { text: "复习排程（间隔重复）" })]);
+    var base = today();
+    var offset = allRight ? INTERVALS[Math.min(ts.level, INTERVALS.length) - 1] : 1;
+    var next = addDays(base, offset);
+    var future = INTERVALS.filter(function (x) {
+      return x > offset;
+    });
+    var schedText = future.length
+      ? "按遗忘曲线：下次复习 " + iso(next) + "，之后 " + future.map(function (x) {
+          return iso(addDays(base, x));
+        }).join(" → ") + "（每次通过跳到下一档；答错回退到 1 天后）。"
+      : "按遗忘曲线：已进入最高档，下次复习 " + iso(next) + "（35 天后）；答错会回退到 1 天后。";
+    sched.appendChild(el("p", { text: schedText }));
+
+    root.appendChild(el("div", { class: "rl-cols" }, [left, right]));
+    root.appendChild(sched);
+
+    var actions = el("div", { class: "rl-actions" }, [
+      el("button", {
+        class: "btn btn-primary",
+        text: "再练一次",
+        onclick: function () {
+          startSession(st.tid, false);
+        }
+      }),
+      el("button", {
+        class: "btn",
+        text: "返回目录",
+        onclick: function () {
+          session = null;
+          renderHome();
+        }
+      })
+    ]);
+    root.appendChild(actions);
+    math(root);
+  }
+
+  // ---------------------------------------------------------------- 启动
+  renderHome();
+})();
