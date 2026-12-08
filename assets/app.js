@@ -181,6 +181,22 @@
     var clock = box.querySelector("[data-clock]");
     var stateEl = box.querySelector("[data-timer-state]");
     var resetBtn = box.querySelector("[data-timer-reset]");
+    var modeBox = box.querySelector("[data-timer-mode]");
+    var timedOn = false;
+    try {
+      timedOn = localStorage.getItem("qb.timed") === "1";
+    } catch (e) {}
+    if (modeBox) modeBox.checked = timedOn;
+    if (modeBox) {
+      modeBox.addEventListener("change", function () {
+        timedOn = modeBox.checked;
+        try {
+          localStorage.setItem("qb.timed", timedOn ? "1" : "0");
+        } catch (e) {}
+        box.classList.remove("is-over");
+        if (running) stateEl.textContent = "计时中…";
+      });
+    }
     var start = Date.now();
     var running = true;
     var timerId = null;
@@ -198,10 +214,27 @@
       clock.textContent = fmtSec(sec);
       var slow = sec > target * 1.2;
       box.classList.toggle("is-slow", slow);
-      if (slow) stateEl.textContent = "已超出建议用时，注意节奏";
+      if (!timedOn) {
+        if (slow) stateEl.textContent = "已超出建议用时，注意节奏";
+        return;
+      }
+      // 限时模式：到点提示，1.5 倍自动收卷
+      if (sec >= Math.round(target * 1.5)) {
+        box.classList.add("is-over");
+        stateEl.textContent = "已超时 1.5 倍，自动显示答案";
+        if (running) stop("timeout");
+        forceReveal();
+        return;
+      }
+      if (sec >= target) {
+        box.classList.add("is-over");
+        stateEl.textContent = "已到建议用时（限时模式），请尽快作答";
+      } else if (slow) {
+        stateEl.textContent = "已超出建议用时，注意节奏";
+      }
     }
 
-    function stop() {
+    function stop(reason) {
       if (!running) return;
       running = false;
       if (timerId) clearInterval(timerId);
@@ -229,6 +262,10 @@
       }, 0);
       var avg = Math.round(sum / hist.length);
       var extra = hist.length > 1 ? "；历次平均 " + fmtSec(avg) + "（" + hist.length + " 次）" : "";
+      if (reason === "timeout") {
+        msg = "超时自动收卷（" + fmtSec(sec) + " / 建议 ≤ " + fmtSec(target) + "）";
+        cls = "warn";
+      }
       stateEl.className = "qtimer-state " + cls;
       stateEl.textContent = msg + extra;
       if (ratio > 1.2) box.classList.add("is-slow");
@@ -238,6 +275,22 @@
     document.addEventListener("qb:answered", function (ev) {
       if (ev.detail && ev.detail.qid === qid) stop();
     });
+
+    function forceReveal() {
+      var btn = document.querySelector("[data-reveal]");
+      if (btn && !btn.hidden) {
+        btn.click();
+        return true;
+      }
+      var opt = document.querySelector("[data-option]");
+      if (opt) {
+        var box2 = document.querySelector("[data-answer-box]");
+        if (box2) box2.hidden = false;
+        notifyAnswered(qid);
+        return true;
+      }
+      return false;
+    }
 
     if (resetBtn) {
       resetBtn.addEventListener("click", function () {

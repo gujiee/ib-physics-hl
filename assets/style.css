@@ -906,3 +906,34 @@ a:hover { text-decoration: underline; }
 .rl-time table.rl-table { margin-top: 6px; }
 .rl-time table.rl-table tr.slow td { color: #b03a2e; font-weight: 600; }
 .rl-time-advice { margin: 12px 0 0; color: #b03a2e; }
+
+/* ---------- 限时模式与用时趋势 ---------- */
+.qtimer-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.qtimer-mode input { accent-color: var(--accent); }
+.qtimer.is-over { border-color: #d98080; background: #fff3f2; }
+.qtimer.is-over .qtimer-clock { color: #b03a2e; }
+
+.rl-trend {
+  margin-top: 22px;
+  padding: 18px 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.rl-trend h3 { margin: 0 0 10px; font-size: 16px; }
+.rl-trend-chart { margin: 6px 0 8px; }
+.rl-trend-chart svg { width: 100%; max-width: 640px; height: 130px; display: block; }
+.rl-topic-trend {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}

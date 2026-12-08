@@ -284,6 +284,7 @@
                 el("code", { text: t.id })
               ]),
               el("div", { class: "rl-topic-meta", text: t.count + " 题 · " + status + (s.due ? " · 下次 " + s.due : "") }),
+              trendText(tid) ? el("div", { class: "rl-topic-trend", text: trendText(tid) }) : null,
               el("div", { class: "rl-topic-levels" }, [1, 2, 3, 4, 5].map(function (d) {
                 var n = (t.by_difficulty[String(d)] || []).length;
                 return el("span", { class: "rl-lv" + (n ? "" : " is-zero"), text: "D" + d + ":" + n });
@@ -553,6 +554,10 @@
     document.onkeydown = null;
     var store = load();
     var ts = topicState(store, st.tid);
+    var avgMs = st.log.length ? st.log.reduce(function (a, r) {
+      return a + (r.ms || 0);
+    }, 0) / st.log.length : 0;
+    pushTrend(st.tid, Math.max(1, Math.round(avgMs / 1000)), st.log.length);
     var good = st.log.filter(function (r) {
       return r.ok;
     }).length;
@@ -633,6 +638,120 @@
     if (fast >= 2) lines.push("有多题在 20 秒内就作答并答错，先慢下来读清题干与单位。");
     if (slow >= 2) lines.push("有题目思考超过 90 秒，说明该知识点还没有形成稳定的解题路径，建议先看解析再重做同类题。");
     return lines;
+  }
+
+  var TREND_KEY = "rl.trend.v1";
+
+  function loadTrend() {
+    try {
+      return JSON.parse(localStorage.getItem(TREND_KEY) || "{}") || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveTrend(obj) {
+    try {
+      localStorage.setItem(TREND_KEY, JSON.stringify(obj));
+    } catch (e) {}
+  }
+
+  function pushTrend(tid, avgSec, n) {
+    var all = loadTrend();
+    var arr = (all[tid] || []).slice(-19);
+    arr.push({ d: iso(today()), avg: avgSec, n: n });
+    all[tid] = arr;
+    saveTrend(all);
+  }
+
+  function trendText(tid) {
+    var arr = loadTrend()[tid] || [];
+    if (arr.length < 2) return "";
+    var last = arr.slice(-3);
+    var values = last.map(function (x) {
+      return fmtSec(x.avg);
+    });
+    var d0 = last[0].avg;
+    var d1 = last[last.length - 1].avg;
+    var arrow = d1 < d0 * 0.95 ? "↓ 变快" : d1 > d0 * 1.05 ? "↑ 变慢" : "→ 持平";
+    return "近 " + last.length + " 次平均用时：" + values.join(" → ") + "（" + arrow + "）";
+  }
+
+  function renderTrend(tid) {
+    var raw = loadTrend()[tid] || [];
+    // 按日期聚合：同一天练多次只算一天的平均
+    var byDate = {};
+    raw.forEach(function (x) {
+      if (!byDate[x.d]) byDate[x.d] = { d: x.d, sum: 0, n: 0 };
+      byDate[x.d].sum += x.avg * (x.n || 1);
+      byDate[x.d].n += x.n || 1;
+    });
+    var arr = Object.keys(byDate)
+      .sort()
+      .map(function (d) {
+        return { d: d, avg: Math.round(byDate[d].sum / byDate[d].n) };
+      })
+      .slice(-8);
+
+    var wrap = el("section", { class: "rl-trend" }, [el("h3", { text: "用时趋势（每日平均每题用时）" })]);
+    if (arr.length < 2) {
+      wrap.appendChild(el("p", { class: "hint", text: "再练一次（换个日期更好）就能看到趋势曲线。" }));
+      return wrap;
+    }
+    var w = 520;
+    var h = 120;
+    var padX = 16;
+    var top = 14;
+    var bottom = 96;
+    var vals = arr.map(function (x) {
+      return x.avg;
+    });
+    var mn = Math.min.apply(null, vals);
+    var mx = Math.max.apply(null, vals);
+    var span = mx - mn;
+    if (span < 4) {
+      mn = Math.max(1, mn - 2);
+      mx = mx + 2;
+      span = mx - mn;
+    }
+    function px(i) {
+      return padX + (i * (w - padX * 2)) / Math.max(1, arr.length - 1);
+    }
+    function py(v) {
+      return bottom - ((v - mn) * (bottom - top)) / span;
+    }
+    var pts = vals.map(function (v, i) {
+      return px(i).toFixed(1) + "," + py(v).toFixed(1);
+    }).join(" ");
+    var dots = vals.map(function (v, i) {
+      return '<circle cx="' + px(i).toFixed(1) + '" cy="' + py(v).toFixed(1) + '" r="3.5" fill="#2f4fd6"></circle>';
+    }).join("");
+    var grid =
+      '<line x1="' + padX + '" y1="' + py(mx) + '" x2="' + (w - padX) + '" y2="' + py(mx) + '" stroke="#e8ecf2"></line>' +
+      '<line x1="' + padX + '" y1="' + py(mn) + '" x2="' + (w - padX) + '" y2="' + py(mn) + '" stroke="#e8ecf2"></line>';
+    var xlabels =
+      '<text x="' + padX + '" y="' + (h - 4) + '" font-size="10" fill="#7a8494">' + arr[0].d.slice(5) + "</text>" +
+      '<text x="' + (w - padX) + '" y="' + (h - 4) + '" font-size="10" fill="#7a8494" text-anchor="end">' + arr[arr.length - 1].d.slice(5) + "</text>";
+    wrap.appendChild(
+      el("div", {
+        class: "rl-trend-chart",
+        html:
+          '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" role="img" aria-label="平均用时趋势">' +
+          grid +
+          '<polyline points="' + pts + '" fill="none" stroke="#2f4fd6" stroke-width="2"></polyline>' +
+          dots +
+          xlabels +
+          "</svg>"
+      })
+    );
+    var list = arr
+      .slice(-4)
+      .map(function (x) {
+        return x.d.slice(5) + " " + fmtSec(x.avg);
+      })
+      .join(" · ");
+    wrap.appendChild(el("p", { class: "hint", text: list + "　" + trendText(tid) }));
+    return wrap;
   }
 
   function fmtSec(sec) {
@@ -778,6 +897,7 @@
 
     root.appendChild(el("div", { class: "rl-cols" }, [left, right]));
     root.appendChild(timeAnalysis(st));
+    root.appendChild(renderTrend(st.tid));
     root.appendChild(sched);
 
     var actions = el("div", { class: "rl-actions" }, [
