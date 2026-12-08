@@ -284,6 +284,7 @@
                 el("code", { text: t.id })
               ]),
               el("div", { class: "rl-topic-meta", text: t.count + " 题 · " + status + (s.due ? " · 下次 " + s.due : "") }),
+              s.slow ? el("div", { class: "rl-topic-slow", text: "⚠ 正确率够但偏慢，建议限时重练" }) : null,
               trendText(tid) ? el("div", { class: "rl-topic-trend", text: trendText(tid) }) : null,
               el("div", { class: "rl-topic-levels" }, [1, 2, 3, 4, 5].map(function (d) {
                 var n = (t.by_difficulty[String(d)] || []).length;
@@ -382,7 +383,7 @@
       );
     }
 
-    var card = el("article", { class: "qmain rl-q", "data-qid": q.id, "data-answer": q.answer }, [
+    var card = el("article", { class: "qmain rl-q", "data-qid": q.id, "data-answer": q.answer, "data-diff": String(q.difficulty) }, [
       el("div", { class: "qmeta" }, [
         el("span", { class: "qid", text: q.id.toUpperCase() }),
         el("span", { class: "qtag", text: "难度 " + q.difficulty }),
@@ -563,17 +564,27 @@
     }).length;
     var total = st.log.length;
 
-    // 掌握判定：全部答对且做到 D5 → 升级；否则根据正确率决定升降
+    // 掌握判定：正确率 + 用时双门槛
+    //   正确率门槛：单题答对；本档通过 = 该档正确率 ≥ 80%
+    //   用时门槛  ：单题用时 ≤ 建议用时的 1.2 倍算"限时内完成"，本次限时内完成率需 ≥ 70%
     var reachedD5 = st.log.some(function (r) {
       return r.ok && r.diff === 5;
     });
     var allRight = total > 0 && good === total;
     var pct = total ? good / total : 0;
-    if (allRight && reachedD5) {
-      ts.level = 5;
-    } else {
+    var onTime = st.log.filter(function (r) {
+      return r.ok && (r.ms || 0) <= timeTargetFor(r.diff) * 1200;
+    }).length;
+    var onTimeRate = total ? onTime / total : 0;
+    var overCount = st.log.filter(function (r) {
+      return (r.ms || 0) > timeTargetFor(r.diff) * 1200;
+    }).length;
+    var overRate = total ? overCount / total : 0;
+    var slow = overRate > 0.3;
+
+    var lv = allRight && reachedD5 ? 5 : ts.level;
+    if (!(allRight && reachedD5)) {
       // 等级 = 本次会话里正确率 ≥80% 的最高难度（没通过 D3 就不会显示成"多步综合"）
-      var lv = ts.level;
       [5, 4, 3, 2, 1].forEach(function (d) {
         var c = ts.byDiff[String(d)];
         if (c && c.n > 0 && c.ok / c.n >= 0.8) {
@@ -583,8 +594,14 @@
       });
       if (!allRight && pct < 0.5) lv = Math.min(lv, 1);
       else if (!allRight) lv = Math.max(1, Math.min(lv, 4));
-      ts.level = lv;
     }
+    // 用时门槛：限时内完成率 < 70% → 等级 -1；< 40% → 再 -1（最低 1 级）
+    if (onTimeRate < 0.7) lv = Math.max(1, lv - 1);
+    if (onTimeRate < 0.4) lv = Math.max(1, lv - 1);
+    ts.level = lv;
+    ts.onTimeRate = Math.round(onTimeRate * 100);
+    ts.overRate = Math.round(overRate * 100);
+    ts.slow = slow;
 
     ts.attempts += total;
     ts.correct += good;
@@ -596,7 +613,12 @@
     });
     ts.last = iso(today());
     var interval = INTERVALS[Math.min(ts.level, INTERVALS.length) - 1] || 1;
-    ts.due = iso(addDays(today(), allRight ? interval : 1));
+    // 用时也参与排程：又错或严重超时 → 明天；答对但偏慢 → 最多 3 天后回练
+    var gap;
+    if (!allRight || onTimeRate < 0.4) gap = 1;
+    else if (slow) gap = Math.min(interval, 3);
+    else gap = interval;
+    ts.due = iso(addDays(today(), gap));
     save(store);
 
     renderReport(st, ts, good, total, allRight, reachedD5);
@@ -635,6 +657,12 @@
     var slow = st.log.filter(function (r) {
       return !r.ok && r.ms > 90000;
     }).length;
+    var over = st.log.filter(function (r) {
+      return (r.ms || 0) > timeTargetFor(r.diff) * 1200;
+    }).length;
+    if (over >= 2) {
+      lines.push("有 " + over + " 题超出建议用时（1.2 倍以上）：速度是当前瓶颈，建议打开限时模式把本档练到平均用时达标，再往上加难度。");
+    }
     if (fast >= 2) lines.push("有多题在 20 秒内就作答并答错，先慢下来读清题干与单位。");
     if (slow >= 2) lines.push("有题目思考超过 90 秒，说明该知识点还没有形成稳定的解题路径，建议先看解析再重做同类题。");
     return lines;
@@ -774,6 +802,43 @@
     } catch (e) {}
   }
 
+  function judgeCard(st, ts, pct) {
+    var onTime = st.log.filter(function (r) {
+      return r.ok && (r.ms || 0) <= timeTargetFor(r.diff) * 1200;
+    }).length;
+    var total = st.log.length || 1;
+    var okRate = Math.round(pct || 0);
+    var timeRate = Math.round((onTime / total) * 100);
+    var avgSec = Math.round(
+      st.log.reduce(function (a, r) {
+        return a + (r.ms || 0);
+      }, 0) / total / 1000
+    );
+    var avgTarget = Math.round(
+      st.log.reduce(function (a, r) {
+        return a + timeTargetFor(r.diff);
+      }, 0) / total
+    );
+    var passRate = okRate >= 80;
+    var passTime = timeRate >= 70;
+    function mark(ok) {
+      return el("span", { class: "rl-judge-mark" + (ok ? " ok" : " bad"), text: ok ? "达标" : "未达标" });
+    }
+    var list = el("ul", { class: "rl-judge-list" }, [
+      el("li", {}, [el("b", { text: "正确率 " + okRate + "%" }), mark(passRate), el("span", { class: "hint", text: "（门槛 ≥80%）" })]),
+      el("li", {}, [el("b", { text: "限时内完成率 " + timeRate + "%" }), mark(passTime), el("span", { class: "hint", text: "（门槛 ≥70%；单题 ≤ 建议用时的 1.2 倍算限时内）" })]),
+      el("li", {}, [el("b", { text: "平均用时 " + fmtSec(avgSec) }), el("span", { class: "hint", text: "（本组建议平均 " + fmtSec(avgTarget) + "）" })]),
+      el("li", {}, [el("b", { text: "本次判定：" }), el("span", { text: ts.level + " 级 · " + (passRate && passTime ? "正确率与速度都达标" : !passRate ? "正确率不足，先补对再提速" : "正确率达标但速度不足，等级已下调") })])
+    ]);
+    return el("section", { class: "rl-judge" }, [el("h3", { text: "判定依据（正确率 + 用时）" }), list]);
+  }
+
+  function tsLevelForAdvice() {
+    if (!session) return 3;
+    var st = load();
+    return (topicState(st, session.tid) || {}).level || 3;
+  }
+
   function timeAnalysis(st) {
     var rows = st.log.map(function (r) {
       var tgt = timeTargetFor(r.diff);
@@ -818,6 +883,16 @@
     });
     table.appendChild(tb);
     wrap.appendChild(table);
+    var overShare = Math.round((slow.length / rows.length) * 100);
+    if (overShare > 40) {
+      var target = Math.max(1, (tsLevelForAdvice() || 3) - 1);
+      wrap.appendChild(
+        el("p", {
+          class: "rl-time-advice",
+          text: "超时题占比 " + overShare + "%（>40%）：先把难度降到 D" + target + " 用限时模式练熟，再回到本档；否则正确率会被「做不完」拖垮。"
+        })
+      );
+    }
     if (slow.length) {
       var names = {};
       slow.forEach(function (x) {
@@ -844,7 +919,12 @@
     root.innerHTML = "";
     var t = D.topics[st.tid];
     var pct = total ? Math.round((good / total) * 100) : 0;
-    var verdict = allRight && reachedD5 ? "完全掌握，可以进入下一知识点" : allRight ? "本档通过，可以挑战更高难度" : pct >= 60 ? "基本掌握，仍需补漏" : "基础不牢，建议从更低难度重练";
+    var verdict;
+    if (allRight && reachedD5 && !ts.slow) verdict = "完全掌握，可以进入下一知识点";
+    else if (allRight && ts.slow) verdict = "做对了，但偏慢：建议同一难度限时重练";
+    else if (allRight) verdict = "本档通过，可以挑战更高难度";
+    else if (pct >= 60) verdict = "基本掌握，仍需补漏";
+    else verdict = "基础不牢，建议从更低难度重练";
     var levelNames = ["未开始", "基础巩固", "单步应用", "两步推理", "多步综合", "综合压轴"];
 
     root.appendChild(
@@ -883,24 +963,46 @@
     // 复习排程
     var sched = el("div", { class: "rl-sched" }, [el("h3", { text: "复习排程（间隔重复）" })]);
     var base = today();
-    var offset = allRight ? INTERVALS[Math.min(ts.level, INTERVALS.length) - 1] : 1;
-    var next = addDays(base, offset);
+    var dueMs = Date.parse(ts.due + "T00:00:00");
+    var offset = Math.max(1, Math.round((dueMs - base.getTime()) / 86400000));
     var future = INTERVALS.filter(function (x) {
       return x > offset;
     });
-    var schedText = future.length
-      ? "按遗忘曲线：下次复习 " + iso(next) + "，之后 " + future.map(function (x) {
-          return iso(addDays(base, x));
-        }).join(" → ") + "（每次通过跳到下一档；答错回退到 1 天后）。"
-      : "按遗忘曲线：已进入最高档，下次复习 " + iso(next) + "（35 天后）；答错会回退到 1 天后。";
+    var schedText;
+    if (!allRight) {
+      schedText = "按遗忘曲线：本次有错题，明天（" + ts.due + "）先回练一次，之后按 1 → 3 → 7 → 16 → 35 天逐步拉开。";
+    } else if (ts.slow) {
+      schedText =
+        "按遗忘曲线：正确率达标但用时超标，安排在 " + ts.due + "（" + offset + " 天后）再练一次，用限时模式把速度压进建议用时；之后按 " +
+        (future.length ? future.join(" → ") + " 天" : "最高档") + " 逐步拉开。";
+    } else {
+      schedText = future.length
+        ? "按遗忘曲线：下次复习 " + ts.due + "，之后 " + future.map(function (x) {
+            return iso(addDays(base, x));
+          }).join(" → ") + "（每次通过跳到下一档；答错回退到 1 天后）。"
+        : "按遗忘曲线：已进入最高档，下次复习 " + ts.due + "（35 天后）；答错会回退到 1 天后。";
+    }
     sched.appendChild(el("p", { text: schedText }));
 
     root.appendChild(el("div", { class: "rl-cols" }, [left, right]));
+    root.appendChild(judgeCard(st, ts, pct));
     root.appendChild(timeAnalysis(st));
     root.appendChild(renderTrend(st.tid));
     root.appendChild(sched);
 
     var actions = el("div", { class: "rl-actions" }, [
+      ts.slow
+        ? el("button", {
+            class: "btn btn-primary",
+            text: "限时重练本档",
+            onclick: function () {
+              try {
+                localStorage.setItem("qb.timed", "1");
+              } catch (e) {}
+              startSession(st.tid, false);
+            }
+          })
+        : null,
       el("button", {
         class: "btn btn-primary",
         text: "再练一次",

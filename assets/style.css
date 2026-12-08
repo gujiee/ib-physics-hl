@@ -937,3 +937,26 @@ a:hover { text-decoration: underline; }
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+
+
+/* ---------- 用时参与判定 ---------- */
+.rl-judge {
+  margin-top: 22px;
+  padding: 18px 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.rl-judge h3 { margin: 0 0 10px; font-size: 16px; }
+.rl-judge-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rl-judge-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14.5px; }
+.rl-judge-list .hint { color: var(--muted); font-size: 12.5px; }
+.rl-judge-mark {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+.rl-judge-mark.ok { color: #1d6b3f; background: #e9f7ef; border-color: #bfe5cf; }
+.rl-judge-mark.bad { color: #b03a2e; background: #fdecea; border-color: #f3c4bf; }
+.rl-topic-slow { margin-top: 4px; font-size: 12.5px; color: #b03a2e; }
