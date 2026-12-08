@@ -633,8 +633,9 @@ a:hover { text-decoration: underline; }
   .brand small { display: none; }
   .brand { font-size: 15px; gap: 8px; }
   .brand .mark { width: 22px; height: 22px; font-size: 11px; }
-  .header-nav { gap: 10px; }
-  .header-nav .header-link { font-size: 13px; }
+  .header-nav { gap: 8px; }
+  .header-nav .header-link { font-size: 12.5px; white-space: nowrap; }
+  .brand a { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hero h1 { font-size: 26px; }
   .stat b { font-size: 22px; }
 }
