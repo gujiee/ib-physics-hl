@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q35 · 电学 · IB Physics HL 习题库</title>
+<meta name="description" content="IB Physics HL 习题库：每题一页，LaTeX 公式，按难度与知识点筛选">
+<link rel="stylesheet" href="../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=b3f48fdd">
+</head>
+<body class="page-question">
+<header class="site-header">
+  <div class="wrap">
+    <div class="brand">
+      <a href="../index.html"><span class="mark">PH</span> IB Physics HL 习题库</a>
+      <small>IB Physics HL · 习题库</small>
+    </div>
+    <div class="header-spacer"></div>
+    <span class="header-nav"><a class="header-link" href="../quiz.html">自适应测验</a><a class="header-link" href="../index.html">返回题库</a></span>
+  </div>
+</header>
+<main class="wrap" data-question="p1-2024m-tz2-q35" data-answer="B">
+  <nav class="qbar">
+    <a class="back" href="../index.html">← 全部题目</a>
+    <span class="sep">/</span>
+    <span>2024 年 5 月 · Paper 1 HL · TZ2</span>
+  </nav>
+
+  <article class="qmain">
+    <div class="qmeta">
+      <span class="qnum">Q35</span>
+      <span class="topic" style="--topic-color:#be123c">电学</span>
+      <span class="diff"><span class="dots" data-level="3"><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span></span>难度 3 · 两步推理</span>
+      <span>· 半波整流与电容滤波的电压图像</span>
+      <span>· 1 分</span>
+    </div>
+
+    <div class="qstem">An ac generator rotating with period $T$ is placed into a circuit with a resistor, a diode, and a capacitor.
+
+Which graph shows the variation of potential difference $V$ across terminals X and Y with time $t$?</div>
+      <figure class="figure">
+        <img src="../assets/img/p1-2024m-tz2-q35-full.png" alt="电路图（整题截图）：交流发电机上端经一个二极管（阳极在左、阴极在右）接到上节点，上节点与下端之间并联一个电容器和一个电阻；输出端 X 接上节点、Y 接下节点（与发电机下端相连）。">
+        <figcaption>二极管整流与电容滤波电路</figcaption>
+      </figure>
+    <div class="qtimer" data-timer data-qid="p1-2024m-tz2-q35" data-target="120">
+      <span class="qtimer-title">本题用时</span>
+      <span class="qtimer-clock" data-clock>0:00</span>
+      <span class="qtimer-target">建议 ≤ 2:00</span>
+      <label class="qtimer-mode"><input type="checkbox" data-timer-mode> 限时模式</label>
+      <span class="qtimer-state" data-timer-state>计时中…</span>
+      <button class="qtimer-reset" type="button" data-timer-reset hidden>重新计时</button>
+    </div>
+    <figure class="figure options-figure">
+      <img src="../assets/img/p1-2024m-tz2-q35-options.png" alt="选项 A–D 为 X、Y 间电压 V 随时间 t 的图像：A 每 T/2 出现一个充电峰（纹波周期 T/2）；B 每 T 出现一个充电峰，其后电压缓慢下降、二极管截止期间不降到零；C 虚线电源每 T 出现一个宽正峰，实线随之缓慢起伏；D 每 T 只有一个半波脉冲，脉冲之间电压降到零。">
+      <figcaption>选项示意图（A–D 对应图上四个选项）</figcaption>
+    </figure>
+
+    <div class="options options-chips" role="group" aria-label="选项">
+        <button class="opt opt-img" type="button" data-option="A">
+          <span class="letter">A</span>
+        </button>        <button class="opt opt-img" type="button" data-option="B">
+          <span class="letter">B</span>
+        </button>        <button class="opt opt-img" type="button" data-option="C">
+          <span class="letter">C</span>
+        </button>        <button class="opt opt-img" type="button" data-option="D">
+          <span class="letter">D</span>
+        </button>
+    </div>
+
+    <div class="qactions">
+      <button class="btn btn-primary" type="button" data-reveal>显示答案与解析</button>
+      <span class="hint" data-hint>也可以直接按键盘 A / B / C / D 作答</span>
+    </div>
+
+    <section class="answer" data-answer-box hidden>
+      <h3>答案与解析</h3>
+      <p class="verdict" data-verdict></p>
+      <div class="ex">二极管只允许电流单向通过，发电机负半周时二极管截止，故只有每个周期正半周（峰值附近）电源才给电容充电，充电峰每隔 $T$ 出现一次；其余时间电容通过电阻 $R$ 缓慢放电，输出电压按指数规律下降但不为零，下一个正半周峰值附近再充电。输出是周期为 $T$、带锯齿状纹波的平滑直流，符合 B。A 是每 $T/2$ 充一次（全波整流）的纹波；C 把负半周也画成能充电/输出紧跟电源，不符合单向导电；D 没有电容平滑，是半波整流后的脉动电压。</div>
+    </section>
+  </article>
+
+  <nav class="qnav">
+    <a class="prev" href="p1-2024m-tz1-q35.html"><span>← 上一题<br></span><strong>P1 Q35 · 电学</strong></a>
+    <a class="next" href="p1-2024n-q35.html"><span>下一题 →<br></span><strong>P1 Q35 · 电学</strong></a>
+  </nav>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>题目版权归 International Baccalaureate Organization 所有，本页仅用于个人教学与练习，请勿公开传播。
+    用 KaTeX 在浏览器端排版公式，无需联网。</p>
+  </div>
+</footer>
+<script src="../assets/vendor/katex/katex.min.js"></script>
+<script src="../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="../assets/app.js?v=ae4b082f"></script>
+</body>
+</html>

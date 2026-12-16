@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q36 · 电学 · IB Physics HL 习题库</title>
+<meta name="description" content="IB Physics HL 习题库：每题一页，LaTeX 公式，按难度与知识点筛选">
+<link rel="stylesheet" href="../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=b3f48fdd">
+</head>
+<body class="page-question">
+<header class="site-header">
+  <div class="wrap">
+    <div class="brand">
+      <a href="../index.html"><span class="mark">PH</span> IB Physics HL 习题库</a>
+      <small>IB Physics HL · 习题库</small>
+    </div>
+    <div class="header-spacer"></div>
+    <span class="header-nav"><a class="header-link" href="../quiz.html">自适应测验</a><a class="header-link" href="../index.html">返回题库</a></span>
+  </div>
+</header>
+<main class="wrap" data-question="p1-2024n-q36" data-answer="C">
+  <nav class="qbar">
+    <a class="back" href="../index.html">← 全部题目</a>
+    <span class="sep">/</span>
+    <span>2024 年 11 月 · Paper 1 HL</span>
+  </nav>
+
+  <article class="qmain">
+    <div class="qmeta">
+      <span class="qnum">Q36</span>
+      <span class="topic" style="--topic-color:#be123c">电学</span>
+      <span class="diff"><span class="dots" data-level="2"><span class="dot on"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>难度 2 · 单一公式应用</span>
+      <span>· 电容放电曲线与时间常数</span>
+      <span>· 1 分</span>
+    </div>
+
+    <div class="qstem">A capacitor discharges through a resistor. The graph shows the variation with time $t$ of the voltage $V$ across the capacitor.
+
+Given $\frac{1}{e}$ is $0.37$.
+
+What is the time constant $\tau$ for the circuit?</div>
+      <figure class="figure">
+        <img src="../assets/img/p1-2024n-q36-full.png" alt="整题截图（原卷）：V–t 图，纵轴 V/V 从 0.0 到 1.2（每 0.2 标注），横轴 t/s 从 0.0 到 1.6（每 0.2 标注）；曲线从 (0, 1.0 V) 开始指数衰减，在 t≈0.44 s 时 V≈0.37 V，t=0.8 s 时约 0.16 V，t≥1.2 s 后趋近 0。">
+        <figcaption>电容放电的 V–t 图</figcaption>
+      </figure>
+    <div class="qtimer" data-timer data-qid="p1-2024n-q36" data-target="75">
+      <span class="qtimer-title">本题用时</span>
+      <span class="qtimer-clock" data-clock>0:00</span>
+      <span class="qtimer-target">建议 ≤ 1:15</span>
+      <label class="qtimer-mode"><input type="checkbox" data-timer-mode> 限时模式</label>
+      <span class="qtimer-state" data-timer-state>计时中…</span>
+      <button class="qtimer-reset" type="button" data-timer-reset hidden>重新计时</button>
+    </div>
+    <div class="options" role="group" aria-label="选项">
+        <button class="opt" type="button" data-option="A">
+          <span class="letter">A</span>
+          <span class="body">$0.12\,\mathrm{s}$</span>
+        </button>        <button class="opt" type="button" data-option="B">
+          <span class="letter">B</span>
+          <span class="body">$0.32\,\mathrm{s}$</span>
+        </button>        <button class="opt" type="button" data-option="C">
+          <span class="letter">C</span>
+          <span class="body">$0.44\,\mathrm{s}$</span>
+        </button>        <button class="opt" type="button" data-option="D">
+          <span class="letter">D</span>
+          <span class="body">$0.68\,\mathrm{s}$</span>
+        </button>
+    </div>
+
+    <div class="qactions">
+      <button class="btn btn-primary" type="button" data-reveal>显示答案与解析</button>
+      <span class="hint" data-hint>也可以直接按键盘 A / B / C / D 作答</span>
+    </div>
+
+    <section class="answer" data-answer-box hidden>
+      <h3>答案与解析</h3>
+      <p class="verdict" data-verdict></p>
+      <div class="ex">电容放电时 $V=V_0 e^{-t/\tau}$，当 $t=\tau$ 时 $V=V_0/e=0.37V_0$。由图 $V_0=1.0\,\mathrm{V}$，故应找 $V=0.37\,\mathrm{V}$ 对应的时刻。读图：$V=0.37\,\mathrm{V}$ 时 $t\approx0.44\,\mathrm{s}$。检验：$t=0.2\,\mathrm{s}$ 时 $V\approx0.64\,\mathrm{V}$，而 $e^{-0.2/0.44}\approx0.635$；$t=0.6\,\mathrm{s}$ 时 $V\approx0.26\,\mathrm{V}$，与 $e^{-0.6/0.44}\approx0.26$ 相符，故 $\tau\approx0.44\,\mathrm{s}$，选 C。A 是把 $t\approx0.12\,\mathrm{s}$（此时 $V\approx0.75\,\mathrm{V}$）误当成 $V=0.37\,\mathrm{V}$ 的读数；B 的 $0.32\,\mathrm{s}$ 是 $V$ 降到约 $0.5\,\mathrm{V}$ 的时间（半值时间），不是 $1/e$ 时间；D 的 $0.68\,\mathrm{s}$ 对应 $V\approx0.2\,\mathrm{V}$，是把 $0.37\,\mathrm{V}$ 对应的横坐标读错了。</div>
+    </section>
+  </article>
+
+  <nav class="qnav">
+    <a class="prev" href="p1a-2025n-tz1-q35.html"><span>← 上一题<br></span><strong>P1A Q35 · 原子核与量子</strong></a>
+    <a class="next" href="p1a-2025n-tz1-q36.html"><span>下一题 →<br></span><strong>P1A Q36 · 原子核与量子</strong></a>
+  </nav>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>题目版权归 International Baccalaureate Organization 所有，本页仅用于个人教学与练习，请勿公开传播。
+    用 KaTeX 在浏览器端排版公式，无需联网。</p>
+  </div>
+</footer>
+<script src="../assets/vendor/katex/katex.min.js"></script>
+<script src="../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="../assets/app.js?v=ae4b082f"></script>
+</body>
+</html>

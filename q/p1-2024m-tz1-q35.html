@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q35 · 电学 · IB Physics HL 习题库</title>
+<meta name="description" content="IB Physics HL 习题库：每题一页，LaTeX 公式，按难度与知识点筛选">
+<link rel="stylesheet" href="../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=b3f48fdd">
+</head>
+<body class="page-question">
+<header class="site-header">
+  <div class="wrap">
+    <div class="brand">
+      <a href="../index.html"><span class="mark">PH</span> IB Physics HL 习题库</a>
+      <small>IB Physics HL · 习题库</small>
+    </div>
+    <div class="header-spacer"></div>
+    <span class="header-nav"><a class="header-link" href="../quiz.html">自适应测验</a><a class="header-link" href="../index.html">返回题库</a></span>
+  </div>
+</header>
+<main class="wrap" data-question="p1-2024m-tz1-q35" data-answer="C">
+  <nav class="qbar">
+    <a class="back" href="../index.html">← 全部题目</a>
+    <span class="sep">/</span>
+    <span>2024 年 5 月 · Paper 1 HL · TZ1</span>
+  </nav>
+
+  <article class="qmain">
+    <div class="qmeta">
+      <span class="qnum">Q35</span>
+      <span class="topic" style="--topic-color:#be123c">电学</span>
+      <span class="diff"><span class="dots" data-level="3"><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span></span>难度 3 · 两步推理</span>
+      <span>· 方波电流的有效值计算</span>
+      <span>· 1 分</span>
+    </div>
+
+    <div class="qstem">The variation with time of the current in a resistor is shown.
+
+What is the root mean square (rms) current?</div>
+      <figure class="figure">
+        <img src="../assets/img/p1-2024m-tz1-q35-fig1.png" alt="电流–时间图象：纵轴 current/A 标有 10 与 −10；图线为方波，电流在 $+10\ \mathrm{A}$ 与 $-10\ \mathrm{A}$ 之间交替跳变">
+        <figcaption>大小恒为 10 A 的交替方波电流</figcaption>
+      </figure>
+    <div class="qtimer" data-timer data-qid="p1-2024m-tz1-q35" data-target="120">
+      <span class="qtimer-title">本题用时</span>
+      <span class="qtimer-clock" data-clock>0:00</span>
+      <span class="qtimer-target">建议 ≤ 2:00</span>
+      <label class="qtimer-mode"><input type="checkbox" data-timer-mode> 限时模式</label>
+      <span class="qtimer-state" data-timer-state>计时中…</span>
+      <button class="qtimer-reset" type="button" data-timer-reset hidden>重新计时</button>
+    </div>
+    <div class="options" role="group" aria-label="选项">
+        <button class="opt" type="button" data-option="A">
+          <span class="letter">A</span>
+          <span class="body">$0$</span>
+        </button>        <button class="opt" type="button" data-option="B">
+          <span class="letter">B</span>
+          <span class="body">$\dfrac{10\sqrt{2}}{2}\ \mathrm{A}$</span>
+        </button>        <button class="opt" type="button" data-option="C">
+          <span class="letter">C</span>
+          <span class="body">$10\ \mathrm{A}$</span>
+        </button>        <button class="opt" type="button" data-option="D">
+          <span class="letter">D</span>
+          <span class="body">$10\sqrt{2}\ \mathrm{A}$</span>
+        </button>
+    </div>
+
+    <div class="qactions">
+      <button class="btn btn-primary" type="button" data-reveal>显示答案与解析</button>
+      <span class="hint" data-hint>也可以直接按键盘 A / B / C / D 作答</span>
+    </div>
+
+    <section class="answer" data-answer-box hidden>
+      <h3>答案与解析</h3>
+      <p class="verdict" data-verdict></p>
+      <div class="ex">有效值（方均根）由 $I_{\text{rms}}=\sqrt{\overline{I^{2}}}$ 定义：先平方、再对时间取平均、最后开方。图线虽是交变方波，但任一时刻电流大小都是 $10\ \mathrm{A}$，故 $I^{2}=100\ \mathrm{A^{2}}$ 始终不变，其时间平均仍为 $100\ \mathrm{A^{2}}$，于是 $I_{\text{rms}}=\sqrt{100}=10\ \mathrm{A}$，选 C。A 把正负交替当成了平均值为零（有效值要对 $I^2$ 取平均，不是对 $I$ 取平均）；B、D 把正弦交流电的 $I_0/\sqrt{2}$、$I_0\sqrt{2}$ 关系错套到方波上。</div>
+    </section>
+  </article>
+
+  <nav class="qnav">
+    <a class="prev" href="p1-2022n-q34.html"><span>← 上一题<br></span><strong>P1 Q34 · 场与万有引力</strong></a>
+    <a class="next" href="p1-2024m-tz2-q35.html"><span>下一题 →<br></span><strong>P1 Q35 · 电学</strong></a>
+  </nav>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>题目版权归 International Baccalaureate Organization 所有，本页仅用于个人教学与练习，请勿公开传播。
+    用 KaTeX 在浏览器端排版公式，无需联网。</p>
+  </div>
+</footer>
+<script src="../assets/vendor/katex/katex.min.js"></script>
+<script src="../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="../assets/app.js?v=ae4b082f"></script>
+</body>
+</html>
